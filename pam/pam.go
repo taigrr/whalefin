@@ -14,12 +14,16 @@ char *homedir(const char *username);
 import "C"
 import (
 	"errors"
+	"strings"
 	"unsafe"
 )
 
 // homedir gets the home directory for a user given their username
 // or an error if the lookup was not successful
 func Homedir(username string) (string, error) {
+	if strings.ContainsRune(username, 0) {
+		return "", errors.New("username cannot contain NUL bytes")
+	}
 	cName := C.CString(username)
 	defer C.free(unsafe.Pointer(cName))
 	cHome := C.homedir(cName)
@@ -33,6 +37,13 @@ func Homedir(username string) (string, error) {
 // login logs in the username with password and returns the pid of the
 // login process or an error if login failed
 func Login(username string, password string, exec string) (int, error) {
+	for _, field := range []struct{ name, value string }{
+		{"username", username}, {"password", password}, {"session command", exec},
+	} {
+		if strings.ContainsRune(field.value, 0) {
+			return 0, errors.New(field.name + " cannot contain NUL bytes")
+		}
+	}
 	cUser := C.CString(username)
 	defer C.free(unsafe.Pointer(cUser))
 	cPass := C.CString(password)
